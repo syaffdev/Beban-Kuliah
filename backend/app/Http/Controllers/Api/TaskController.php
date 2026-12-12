@@ -42,6 +42,7 @@ class TaskController extends Controller
             ],
             'estimated_duration_minutes' => [
                 'sometimes',
+                'nullable',
                 'integer',
                 'min:15',
                 'max:480',
@@ -112,6 +113,7 @@ class TaskController extends Controller
             ],
             'estimated_duration_minutes' => [
                 'sometimes',
+                'nullable',
                 'integer',
                 'min:15',
                 'max:480',

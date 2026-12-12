@@ -92,6 +92,83 @@ class AvailabilityExceptionTest extends TestCase
             ->assertJsonValidationErrors(['end_time']);
     }
 
+    public function test_unavailable_rejects_equal_times(): void
+    {
+        $user = User::factory()->create();
+
+        $this->actingAs($user)->postJson(
+            '/api/availability/exceptions',
+            [
+                'date' => '2026-11-03',
+                'type' => 'unavailable',
+                'start_time' => '13:00',
+                'end_time' => '13:00',
+            ]
+        )->assertUnprocessable()
+            ->assertJsonValidationErrors(['end_time']);
+    }
+
+    public function test_unavailable_rejects_inverted_times(): void
+    {
+        $user = User::factory()->create();
+
+        $this->actingAs($user)->postJson(
+            '/api/availability/exceptions',
+            [
+                'date' => '2026-11-03',
+                'type' => 'unavailable',
+                'start_time' => '15:00',
+                'end_time' => '13:00',
+            ]
+        )->assertUnprocessable()
+            ->assertJsonValidationErrors(['end_time']);
+    }
+
+    public function test_unavailable_update_rejects_inverted_times(): void
+    {
+        $user = User::factory()->create();
+
+        $exception = $user->availabilityExceptions()->create([
+            'date' => '2026-11-02',
+            'type' => 'unavailable',
+            'start_time' => '13:00',
+            'end_time' => '15:00',
+        ]);
+
+        $this->actingAs($user)->patchJson(
+            "/api/availability/exceptions/{$exception->id}",
+            [
+                'date' => '2026-11-02',
+                'type' => 'unavailable',
+                'start_time' => '15:00',
+                'end_time' => '13:00',
+            ]
+        )->assertUnprocessable()
+            ->assertJsonValidationErrors(['end_time']);
+
+        $this->assertDatabaseHas('availability_exceptions', [
+            'id' => $exception->id,
+            'start_time' => '13:00',
+            'end_time' => '15:00',
+        ]);
+    }
+
+    public function test_exception_update_requires_all_fields(): void
+    {
+        $user = User::factory()->create();
+
+        $exception = $user->availabilityExceptions()->create([
+            'date' => '2026-11-02',
+            'type' => 'unavailable',
+        ]);
+
+        $this->actingAs($user)->patchJson(
+            "/api/availability/exceptions/{$exception->id}",
+            ['reason' => 'only partial']
+        )->assertUnprocessable()
+            ->assertJsonValidationErrors(['date', 'type']);
+    }
+
     public function test_user_only_sees_own_exceptions(): void
     {
         $owner = User::factory()->create();

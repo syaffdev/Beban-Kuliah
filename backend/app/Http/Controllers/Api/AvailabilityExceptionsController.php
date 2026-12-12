@@ -22,23 +22,7 @@ class AvailabilityExceptionsController extends Controller
 
     public function store(Request $request)
     {
-        $rules = [
-            'date' => ['required', 'date_format:Y-m-d'],
-            'type' => ['required', 'in:unavailable,extra_available'],
-            'reason' => ['nullable', 'string', 'max:255'],
-        ];
-        if ($request->input('type') === 'extra_available') {
-            $rules['start_time'] = ['required', 'date_format:H:i'];
-            $rules['end_time'] = [
-                'required',
-                'date_format:H:i',
-                'after:start_time',
-            ];
-        } else {
-            $rules['start_time'] = ['nullable', 'date_format:H:i'];
-            $rules['end_time'] = ['nullable', 'date_format:H:i'];
-        }
-        $validated = $request->validate($rules);
+        $validated = $request->validate($this->validationRules($request));
         $exception = $request->user()->availabilityExceptions()->create($validated);
 
         return response()->json([
@@ -51,6 +35,21 @@ class AvailabilityExceptionsController extends Controller
     {
         $exception = $request->user()->availabilityExceptions()->findOrFail($id);
 
+        $validated = $request->validate($this->validationRules($request));
+
+        $exception->update($validated);
+
+        return response()->json([
+            'message' => 'Availability exception updated successfully.',
+            'data' => $exception->fresh(),
+        ], 200);
+    }
+
+    /**
+     * @return array<string, array<int, string>>
+     */
+    private function validationRules(Request $request): array
+    {
         $rules = [
             'date' => ['required', 'date_format:Y-m-d'],
             'type' => ['required', 'in:unavailable,extra_available'],
@@ -59,24 +58,16 @@ class AvailabilityExceptionsController extends Controller
 
         if ($request->input('type') === 'extra_available') {
             $rules['start_time'] = ['required', 'date_format:H:i'];
-            $rules['end_time'] = [
-                'required',
-                'date_format:H:i',
-                'after:start_time',
-            ];
+            $rules['end_time'] = ['required', 'date_format:H:i', 'after:start_time'];
         } else {
             $rules['start_time'] = ['nullable', 'date_format:H:i'];
             $rules['end_time'] = ['nullable', 'date_format:H:i'];
+            if ($request->filled('start_time') && $request->filled('end_time')) {
+                $rules['end_time'][] = 'after:start_time';
+            }
         }
 
-        $validated = $request->validate($rules);
-
-        $exception->update($validated);
-
-        return response()->json([
-            'message' => 'Availability exception updated successfully.',
-            'data' => $exception->fresh(),
-        ], 200);
+        return $rules;
     }
 
     public function destroy(Request $request, int $id)

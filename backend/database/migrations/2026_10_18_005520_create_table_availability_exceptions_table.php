@@ -30,5 +30,6 @@ return new class extends Migration
     public function down(): void
     {
         Schema::dropIfExists('availability_exceptions');
+        Schema::dropIfExists('table_availability_exceptions');
     }
 };

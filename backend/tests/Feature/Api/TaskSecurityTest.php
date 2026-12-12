@@ -275,7 +275,7 @@ class TaskSecurityTest extends TestCase
             ]);
     }
 
-    public function test_task_uses_default_estimated_duration(): void
+    public function test_task_without_estimated_duration_returns_null(): void
     {
         $user = User::factory()->create();
 
@@ -289,16 +289,16 @@ class TaskSecurityTest extends TestCase
 
         $response = $this->postJson('/api/tasks', [
             'course_id' => $course->id,
-            'title' => 'Tugas dengan estimasi default',
+            'title' => 'Tugas tanpa estimasi',
             'deadline' => now()->addDays(3)->toDateTimeString(),
         ]);
 
         $response->assertCreated()
-            ->assertJsonPath('data.estimated_duration_minutes', 60);
+            ->assertJsonPath('data.estimated_duration_minutes', null);
 
         $this->assertDatabaseHas('tasks', [
-            'title' => 'Tugas dengan estimasi default',
-            'estimated_duration_minutes' => 60,
+            'title' => 'Tugas tanpa estimasi',
+            'estimated_duration_minutes' => null,
         ]);
     }
 
@@ -376,5 +376,59 @@ class TaskSecurityTest extends TestCase
             'deadline' => now()->addDays(3)->toDateTimeString(),
             'estimated_duration_minutes' => 500,
         ])->assertUnprocessable();
+    }
+
+    public function test_task_update_with_null_estimated_duration_accepts_null(): void
+    {
+        $user = User::factory()->create();
+        $course = $user->courses()->create([
+            'name' => 'Pemrograman Web',
+            'code' => 'WEB101',
+            'credits' => 3,
+        ]);
+        $task = $user->tasks()->create([
+            'course_id' => $course->id,
+            'title' => 'Tugas dengan estimasi',
+            'estimated_duration_minutes' => 90,
+            'deadline' => now()->addDays(3)->toDateTimeString(),
+        ]);
+
+        Sanctum::actingAs($user);
+
+        $taskId = $task->id;
+
+        $response = $this->patchJson("/api/tasks/{$taskId}", [
+            'estimated_duration_minutes' => null,
+        ]);
+
+        $response->assertOk()
+            ->assertJsonPath('data.estimated_duration_minutes', null);
+
+        $this->assertDatabaseHas('tasks', [
+            'id' => $taskId,
+            'estimated_duration_minutes' => null,
+        ]);
+    }
+
+    public function test_task_without_estimated_duration_stores_null(): void
+    {
+        $user = User::factory()->create();
+        $course = $user->courses()->create([
+            'name' => 'Pemrograman web',
+            'code' => 'WEB101',
+            'credits' => 3,
+        ]);
+        Sanctum::actingAs($user);
+        $response = $this->postJson('api/tasks', [
+            'course_id' => $course->id,
+            'title' => 'Tugas tanpa estimasi',
+            'deadline' => now()->addDays(3)->toDateTimeString(),
+        ]);
+
+        $response->assertCreated()->assertJsonPath('data.estimated_duration_minutes', null);
+        $this->assertDatabaseHas('tasks', [
+            'title' => 'Tugas tanpa estimasi',
+            'estimated_duration_minutes' => null,
+        ]);
     }
 }

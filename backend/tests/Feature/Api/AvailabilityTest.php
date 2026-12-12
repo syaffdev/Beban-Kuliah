@@ -33,6 +33,18 @@ class AvailabilityTest extends TestCase
         ])->assertUnauthorized();
     }
 
+    public function test_unauthenticated_api_returns_401_json_without_accept_header(): void
+    {
+        $response = $this->get('/api/availability/weekly');
+
+        $response->assertStatus(401);
+        $this->assertStringContainsString(
+            'json',
+            (string) $response->headers->get('Content-Type')
+        );
+        $response->assertJson(['message' => 'Unauthenticated.']);
+    }
+
     public function test_user_can_create_and_list_own_weekly_availability(): void
     {
         $user = User::factory()->create();
@@ -118,6 +130,34 @@ class AvailabilityTest extends TestCase
             'start_time' => '18:00',
             'end_time' => '20:00',
         ]);
+    }
+
+    public function test_weekly_rejects_equal_times(): void
+    {
+        $user = User::factory()->create();
+
+        Sanctum::actingAs($user);
+
+        $this->postJson('/api/availability/weekly', [
+            'day_of_week' => 1,
+            'start_time' => '19:00',
+            'end_time' => '19:00',
+        ])->assertUnprocessable()
+            ->assertJsonValidationErrors(['end_time']);
+    }
+
+    public function test_weekly_rejects_inverted_times(): void
+    {
+        $user = User::factory()->create();
+
+        Sanctum::actingAs($user);
+
+        $this->postJson('/api/availability/weekly', [
+            'day_of_week' => 1,
+            'start_time' => '21:00',
+            'end_time' => '19:00',
+        ])->assertUnprocessable()
+            ->assertJsonValidationErrors(['end_time']);
     }
 
     public function test_user_cannot_update_another_users_weekly_availability(): void
